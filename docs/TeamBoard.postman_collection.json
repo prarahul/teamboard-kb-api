@@ -1,0 +1,612 @@
+{
+  "item": [
+    {
+      "id": "7dd15fe3-2648-4020-a23f-5e9ec797d991",
+      "name": "01 Register a new company",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "auth",
+            "register",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{clientName}}\",\n  \"password\": \"{{clientPassword}}\",\n  \"company_name\": \"Acme Corp\",\n  \"email\": \"dev@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "id": "1bb24a8f-10d0-4b83-b2c6-8cf20992b573",
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set(\"clientName\",\"tb-run-\"+pm.variables.replaceIn(\"{{$guid}}\"));",
+              "pm.variables.set(\"clientPassword\",pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "id": "d34f84c8-83a9-41f4-8904-a20f330f5a75",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.api_key).to.match(/^[A-Za-z0-9_-]{43}$/);",
+              "  pm.expect(d.access.split(\".\")).to.have.length(3);",
+              "  pm.variables.set(\"key\",d.api_key);",
+              "  pm.variables.set(\"first\",d.access);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "635d079a-1621-4ceb-947b-9d237caa3b8b",
+      "name": "02 Duplicate username",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "auth",
+            "register",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{clientName}}\",\n  \"password\": \"{{clientPassword}}\",\n  \"company_name\": \"Acme Corp\",\n  \"email\": \"dev@example.com\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "ad414724-56e1-414d-afad-b495cd138512",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d).to.have.property(\"username\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "d7e81fb8-fd3c-4208-8784-edec8c2edc7d",
+      "name": "03 Login with valid credentials",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "auth",
+            "login",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{clientName}}\",\n  \"password\": \"{{clientPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "502a9777-7726-4bcb-9b1d-a3ed2a8ddd1c",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.api_key).to.equal(pm.variables.get(\"key\"));",
+              "  pm.expect(d.access.split(\".\")).to.have.length(3);",
+              "  pm.expect(d.access).not.to.equal(pm.variables.get(\"first\"));",
+              "  pm.variables.set(\"clientToken\", d.access);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "bc696d5a-08e1-4517-a08b-2ea10e86019b",
+      "name": "04 Wrong password",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "auth",
+            "login",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{clientName}}\",\n  \"password\": \"invalid\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "f0c36734-e2f4-4420-a91b-72e9f3bafa49",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.detail).to.be.a(\"string\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "21484cd8-fd7d-4409-9c2c-dbfeeeb0c96e",
+      "name": "05 Query without token",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "kb",
+            "query",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"search\": \"Django\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "c80e712f-c7cd-47c4-b416-ed24688a74ff",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d).to.have.property(\"detail\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "42b551c9-a507-4b1a-a240-1f30d43a7faf",
+      "name": "06 Query with matches",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "kb",
+            "query",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{clientToken}}"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"search\": \"select_related\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "1cd45c74-590e-4508-8805-e8d8b9244169",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.count).to.be.above(0);",
+              "  pm.expect(d.results).to.have.length(d.count);",
+              "  pm.expect(d.results[0]).to.have.keys(\"id\",\"question\",\"answer\",\"category\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "efe7d642-5cdd-4e74-a254-efa21a0b8d00",
+      "name": "07 Query without matches",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "kb",
+            "query",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{clientToken}}"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"search\": \"tb-zero-{{$guid}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "f3cca552-e64c-473f-b169-e26452cdb5a3",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.count).to.equal(0);",
+              "  pm.expect(d.results).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "6e6399ed-3ad9-4d35-9101-6b318e90fbe2",
+      "name": "08 Missing search field",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "kb",
+            "query",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{clientToken}}"
+          }
+        ],
+        "method": "POST",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "519e79db-3d1b-468b-b8d1-1b9db006e59a",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d).to.have.property(\"search\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "7929b649-3ed4-4622-948f-6d6daf9c9f5a",
+      "name": "09 Usage with CLIENT token",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "admin",
+            "usage-summary",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{clientToken}}"
+          }
+        ],
+        "method": "GET",
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "7654bd2c-3cb3-464a-b8ea-cfb4318d4bdf",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d).to.have.property(\"detail\");",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "5f50c4b7-9f21-4480-9e84-1d27c575a3ce",
+      "name": "10 Usage with ADMIN token",
+      "request": {
+        "url": {
+          "path": [
+            "api",
+            "admin",
+            "usage-summary",
+            ""
+          ],
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "query": [],
+          "variable": []
+        },
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "method": "GET",
+        "auth": {
+          "type": "noauth",
+          "noauth": []
+        }
+      },
+      "response": [],
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "id": "4b7f6469-ff62-4fcf-bdd2-5b91b04515f8",
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response fields\", () => {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.total_queries).to.be.at.least(2);",
+              "  pm.expect(d.active_companies).to.be.at.least(1);",
+              "  pm.expect(d.top_search_terms).to.be.an(\"array\").with.lengthOf.at.most(5);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "e72a309d-10d4-41db-bb9f-4157fec57759",
+      "name": "11 Verify QueryLog in pgAdmin",
+      "description": {
+        "content": "After 06 and 07 expect two rows with counts 2 and 0 on seeded data.\n\n```sql\n-- Scenario 11. Find the latest test company or replace the subquery with its username.\nSELECT u.username, l.search_term, l.results_count, l.queried_at\nFROM api_querylog l\nJOIN api_company c ON c.id = l.company_id\nJOIN auth_user u ON u.id = c.user_id\nWHERE u.username = (\n    SELECT username FROM auth_user WHERE username LIKE 'tb-run-%'\n    ORDER BY id DESC LIMIT 1\n)\nORDER BY l.id;\n\n```",
+        "type": "text/plain"
+      },
+      "item": [],
+      "event": []
+    }
+  ],
+  "event": [],
+  "variable": [
+    {
+      "type": "any",
+      "value": "http://127.0.0.1:8001",
+      "key": "baseUrl"
+    },
+    {
+      "type": "any",
+      "value": "",
+      "key": "adminToken"
+    }
+  ],
+  "info": {
+    "_postman_id": "3d92b0c7-fb17-4f8e-b1ad-ea96f61bbb77",
+    "name": "TeamBoard",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": {
+      "content": "Set adminToken locally and run 01â€“10 in order. See folder 11 for the database check.",
+      "type": "text/plain"
+    }
+  }
+}
