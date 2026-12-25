@@ -1,47 +1,39 @@
 # TeamBoard – B2B Knowledge Base API
 
-TeamBoard is a Django REST Framework backend that enables companies
-to register, authenticate, search a centralized technical knowledge
-base, and track API usage through an administrator dashboard.
+A B2B knowledge base REST API built with Django REST Framework and PostgreSQL, featuring JWT authentication, role-based access control, keyword-based search, automated company provisioning and usage analytics.
 
-The platform supports JWT authentication, automated API key generation,
-role-based access control, transactional query logging, and usage
-analytics using PostgreSQL.
+## Tech Stack
+
+| Technology | Purpose |
+|---|---|
+| Python 3.12 | Backend programming |
+| Django | Web framework |
+| Django REST Framework | REST API development |
+| PostgreSQL 16 | Relational database |
+| SimpleJWT | JWT authentication |
+| Docker Compose | Database containerization |
+| Django ORM | Database operations |
+| Postman | API testing |
+| Git and GitHub | Version control |
 
 ## Features
 
 - Company registration and authentication
-- Automatic company profile creation using Django signals
-- Secure random API key generation
+- Automatic company creation using Django signals
+- Secure API key generation
 - JWT-based authentication
-- Role-based access control (RBAC)
+- Role-based access control for clients and administrators
 - Case-insensitive knowledge base search
-- Atomic transaction-based query logging
-- Zero-result query tracking
-- Administrator usage analytics
-- Top five most searched terms
+- Atomic query logging
+- Admin-only usage analytics
+- Idempotent knowledge base seeding
+- Environment-based configuration
 - Dockerized PostgreSQL database
-- Repeatable knowledge base seeding
-- Postman collection with 11 verification scenarios
-
-## Technology Stack
-
-| Technology | Purpose |
-|---|---|
-| Python 3.12 | Programming language |
-| Django 6.1.4 | Backend framework |
-| Django REST Framework | REST API development |
-| SimpleJWT | JWT authentication |
-| PostgreSQL 16 | Relational database |
-| Psycopg 3 | PostgreSQL database adapter |
-| Docker Compose | Database container management |
-| Python-dotenv | Environment configuration |
-| Postman | API testing |
 
 ## Project Structure
 
 ```text
-teamboard-kb-api/
+TeamBoard/
 ├── api/
 │   ├── management/
 │   │   └── commands/
@@ -62,6 +54,7 @@ teamboard-kb-api/
 │   ├── asgi.py
 │   └── wsgi.py
 ├── docs/
+│   ├── screenshots/
 │   └── TeamBoard.postman_collection.json
 ├── .env.example
 ├── .gitignore
@@ -71,13 +64,19 @@ teamboard-kb-api/
 └── README.md
 ```
 
-## Prerequisites
+## Database Design
 
-- Python 3.12
-- Git
-- Docker Desktop with Docker Compose
-- Postman
-- pgAdmin 4 (optional for database inspection)
+| Model | Responsibility |
+|---|---|
+| User | Authentication and credentials |
+| Company | Company profile, role and API key |
+| KBEntry | Knowledge base questions and answers |
+| QueryLog | Search history, result counts and timestamps |
+
+### Relationships
+
+- User to Company — One-to-One
+- Company to QueryLog — One-to-Many
 
 ## Installation and Setup
 
@@ -90,20 +89,9 @@ cd teamboard-kb-api
 
 ### 2. Create a virtual environment
 
-```bash
-python -m venv .venv
-```
-
-Windows PowerShell
-
 ```powershell
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-```
-
-Linux or macOS
-
-```bash
-source .venv/bin/activate
 ```
 
 ### 3. Install dependencies
@@ -114,21 +102,11 @@ python -m pip install -r requirements.txt
 
 ### 4. Configure environment variables
 
-Create a `.env` file using `.env.example` as a template.
-
-Windows PowerShell
-
 ```powershell
 Copy-Item .env.example .env
 ```
 
-Linux or macOS
-
-```bash
-cp .env.example .env
-```
-
-Configure the following values.
+Configure the following values in `.env`.
 
 ```env
 SECRET_KEY=your_generated_django_secret_key
@@ -136,39 +114,23 @@ DEBUG=True
 
 DB_NAME=teamboard_db
 DB_USER=teamboard_user
-DB_PASSWORD=your_generated_database_password
+DB_PASSWORD=your_secure_database_password
 DB_HOST=127.0.0.1
 DB_PORT=5435
 ```
 
-Generate a random Django secret key.
+Generate a random secret using Python.
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(64))"
 ```
 
-Generate a random database password.
-
-```bash
-python -c "import secrets; print(secrets.token_urlsafe(32))"
-```
-
-Replace both placeholder values before starting the application.
-
-The `.env` file is excluded from version control.
+Generate separate values for the secret key and database password.
 
 ### 5. Start PostgreSQL
 
-Ensure Docker Desktop is running.
-
 ```bash
-docker compose up -d --wait
-```
-
-Check container status.
-
-```bash
-docker compose ps
+docker compose up -d
 ```
 
 ### 6. Apply database migrations
@@ -177,32 +139,13 @@ docker compose ps
 python manage.py migrate
 ```
 
-Verify migrations.
-
-```bash
-python manage.py showmigrations api
-```
-
 ### 7. Seed the knowledge base
 
 ```bash
 python manage.py seed_kb
 ```
 
-The management command populates 15 technical questions and answers
-across five categories.
-
-| Category | Entries |
-|---|---:|
-| API | 3 |
-| Database | 3 |
-| Cloud | 3 |
-| Framework | 3 |
-| General | 3 |
-| Total | 15 |
-
-The command uses `update_or_create()` to support repeated execution
-without duplicating existing seed questions.
+The command populates 15 knowledge base entries across five categories and can be executed repeatedly without creating duplicate entries.
 
 ### 8. Start the development server
 
@@ -216,66 +159,31 @@ Base URL
 http://127.0.0.1:8001
 ```
 
-## Database Models
-
-### Company
-
-Stores registered company details, API keys and access roles.
-
-- One-to-one relationship with Django User
-- Unique API key
-- Default CLIENT role
-- Automatic creation timestamp
-
-### KBEntry
-
-Stores technical questions and answers categorized into API,
-Database, Cloud, Framework and General.
-
-### QueryLog
-
-Tracks every valid knowledge base search.
-
-- Company reference
-- Search term
-- Number of matching results
-- Query timestamp
-
 ## API Endpoints
 
-| Method | Endpoint | Authentication | Success |
+| Method | Endpoint | Authentication | Purpose |
 |---|---|---|---|
-| POST | `/api/auth/register/` | Public | 201 |
-| POST | `/api/auth/login/` | Public | 200 |
-| POST | `/api/kb/query/` | JWT | 200 |
-| GET | `/api/admin/usage-summary/` | ADMIN JWT | 200 |
-
-Protected endpoints require the following HTTP header.
-
-```http
-Authorization: Bearer <access_token>
-```
+| POST | `/api/auth/register/` | Public | Register a company |
+| POST | `/api/auth/login/` | Public | Generate JWT access token |
+| POST | `/api/kb/query/` | JWT | Search knowledge base |
+| GET | `/api/admin/usage-summary/` | Admin JWT | Retrieve usage analytics |
 
 ## API Documentation
 
-### 1. Register a Company
+### Register a Company
 
-```http
-POST /api/auth/register/
-```
-
-Request body
+`POST /api/auth/register/`
 
 ```json
 {
     "username": "acmecorp",
-    "password": "securepass123",
+    "password": "ExamplePassword123!",
     "company_name": "Acme Corp",
-    "email": "dev@acmecorp.com"
+    "email": "dev@example.com"
 }
 ```
 
-Success response (201 Created)
+Expected response — `201 Created`
 
 ```json
 {
@@ -286,42 +194,36 @@ Success response (201 Created)
 }
 ```
 
-Duplicate usernames return HTTP 400.
+### Login
 
-### 2. Login
-
-```http
-POST /api/auth/login/
-```
-
-Request body
+`POST /api/auth/login/`
 
 ```json
 {
     "username": "acmecorp",
-    "password": "securepass123"
+    "password": "ExamplePassword123!"
 }
 ```
 
-Success response (200 OK)
+Expected response — `200 OK`
 
 ```json
 {
     "access": "<jwt_access_token>",
     "company_name": "Acme Corp",
-    "api_key": "<generated_api_key>"
+    "api_key": "<api_key>"
 }
 ```
 
-Incorrect credentials return HTTP 401.
+### Query Knowledge Base
 
-### 3. Query Knowledge Base
+`POST /api/kb/query/`
+
+Authorization header
 
 ```http
-POST /api/kb/query/
+Authorization: Bearer <access_token>
 ```
-
-Requires JWT authentication.
 
 Request body
 
@@ -331,52 +233,21 @@ Request body
 }
 ```
 
-Example response (200 OK, answers abbreviated)
+The endpoint searches both question and answer fields using case-insensitive matching.
 
-```json
-{
-    "search": "how to use select_related",
-    "count": 2,
-    "results": [
-        {
-            "id": "4",
-            "question": "What is select_related in Django ORM?",
-            "answer": "Django select_related performs a SQL JOIN...",
-            "category": "database"
-        },
-        {
-            "id": "5",
-            "question": "What is the difference between select_related and prefetch_related?",
-            "answer": "Understanding how to use select_related...",
-            "category": "database"
-        }
-    ]
-}
-```
+Each valid search creates a query log, including searches that return zero results.
 
-A search without matching records returns HTTP 200.
+### Admin Usage Summary
 
-```json
-{
-    "search": "xyznonexistentkeyword987654",
-    "count": 0,
-    "results": []
-}
-```
+`GET /api/admin/usage-summary/`
 
-Every valid search is logged, including searches returning zero results.
-
-Missing or blank search fields return HTTP 400.
-
-### 4. Admin Usage Summary
+Authorization header
 
 ```http
-GET /api/admin/usage-summary/
+Authorization: Bearer <admin_token>
 ```
 
-Requires a JWT belonging to a company with the ADMIN role.
-
-Example response (200 OK)
+Example response
 
 ```json
 {
@@ -395,23 +266,15 @@ Example response (200 OK)
 }
 ```
 
-A CLIENT attempting to access this endpoint receives HTTP 403.
+## Creating an Administrator
 
-```json
-{
-    "detail": "Only administrators can access this endpoint."
-}
-```
-
-## Administrator Setup
-
-Create a separate administrator account for local testing.
+Open the Django shell.
 
 ```bash
 python manage.py shell
 ```
 
-Execute the following Python code.
+Run the following Python code.
 
 ```python
 from django.contrib.auth.models import User
@@ -428,106 +291,78 @@ company = Company.objects.get(user=admin_user)
 company.company_name = "TeamBoard Administration"
 company.role = Company.Role.ADMIN
 company.save()
-
-exit()
 ```
 
-Run this setup once per database.
+Log in using the administrator credentials to obtain an admin JWT.
 
-Authenticate through `/api/auth/login/` using the newly created
-administrator credentials to obtain an administrator JWT.
+## API Screenshots
 
-Administrator access is determined by `Company.role`, independently
-of Django's `is_staff` and `is_superuser` flags.
+### 1. Knowledge Base Search
 
-## Implementation Highlights
+Authenticated search returning two matching knowledge base entries.
 
-### Automatic Company Creation
+![Knowledge Base Search](docs/screenshots/search-results.png)
 
-A `pre_save` signal captures `instance._state.adding` before Django
-updates the instance state.
+### 2. Search Without Matching Results
 
-A `post_save` signal creates the company profile and generates an
-API key using `secrets.token_urlsafe(32)`.
+The API returns an empty results list with HTTP 200. All 11 Postman assertions passed for this request.
 
-Signals are registered through `AppConfig.ready()`.
+![No Matching Results](docs/screenshots/zero-results.png)
 
-### Authentication and Authorization
+### 3. Role-Based Access Control
 
-- Global JWT authentication
-- Public registration and login endpoints
-- 60-minute access token lifetime
-- Custom IsAdminUser permission
-- Authenticated company identification through request.user.company
+Client users receive HTTP 403 when attempting to access administrator analytics.
 
-### Search and Transaction Management
+![Client Access Denied](docs/screenshots/client-denied.png)
 
-Knowledge base searches use Django Q objects with case-insensitive
-matching across question and answer fields.
+### 4. Admin Usage Analytics
 
-Search execution and QueryLog creation are enclosed within
-`transaction.atomic()`.
+Administrators can retrieve total queries, active companies and the most frequently searched terms.
 
-### Usage Analytics
+![Admin Usage Summary](docs/screenshots/admin-summary.png)
 
-The usage summary uses Django ORM aggregation.
+## Postman Testing
 
-- `aggregate()` and `Count()` for total queries
-- `values().distinct().count()` for active companies
-- `values().annotate()` for grouped search term frequencies
-- Descending ordering with a five-result limit
+[Download Postman Collection](docs/TeamBoard.postman_collection.json)
 
-## Postman Collection
+Import the collection into Postman and configure the required variables.
 
-The Postman collection is available here.
-
-[TeamBoard Postman Collection](docs/TeamBoard.postman_collection.json)
-
-### Running the collection
-
-1. Start PostgreSQL and the Django development server.
-2. Apply migrations and seed the knowledge base.
-3. Create the administrator account.
-4. Import the JSON collection into Postman.
-5. Set `baseUrl` to `http://127.0.0.1:8001`.
-6. Log in separately using the administrator credentials.
-7. Set `adminToken` to the returned administrator access token locally.
-8. Execute requests 01–10 in order using Collection Runner.
-9. Perform the database verification in scenario 11.
-
-The collection generates unique client credentials for each run.
+| Variable | Value |
+|---|---|
+| base_url | http://127.0.0.1:8001 |
+| access_token | Client JWT |
+| admin_token | Administrator JWT |
 
 ### Test Scenarios
 
-| No. | Scenario | Expected Result |
+| # | Scenario | Expected Result |
 |---|---|---|
-| 01 | Register new company | 201 |
-| 02 | Duplicate username | 400 |
-| 03 | Valid login | 200 |
-| 04 | Incorrect password | 401 |
-| 05 | Query without JWT | 401 |
-| 06 | Query with matching results | 200 |
-| 07 | Query with zero matches | 200 |
-| 08 | Missing search field | 400 |
-| 09 | CLIENT usage summary | 403 |
-| 10 | ADMIN usage summary | 200 |
-| 11 | Verify QueryLog records | Database verification |
+| 01 | Register new company | 201 Created |
+| 02 | Duplicate username | 400 Bad Request |
+| 03 | Valid login | 200 OK |
+| 04 | Incorrect password | 401 Unauthorized |
+| 05 | Query without token | 401 Unauthorized |
+| 06 | Query with matching results | 200 OK |
+| 07 | Query without matching results | 200 OK |
+| 08 | Missing search field | 400 Bad Request |
+| 09 | Usage summary with client token | 403 Forbidden |
+| 10 | Usage summary with admin token | 200 OK |
+| 11 | Verify query logs in PostgreSQL | Database records exist |
 
 ## Database Verification
 
-Connect to PostgreSQL using pgAdmin or the Docker terminal.
+Connect to the PostgreSQL container.
 
 ```bash
 docker exec -it teamboard-postgres psql -U teamboard_user -d teamboard_db
 ```
 
-Verify query records using the following SQL.
+Verify query logs and company relationships.
 
 ```sql
 SELECT
     q.id,
     c.company_name,
-    q.company_id,
     q.search_term,
     q.results_count,
     q.queried_at
@@ -537,54 +372,19 @@ JOIN api_company AS c
 ORDER BY q.id DESC;
 ```
 
-Verify the most frequently searched terms.
+## Security and Data Integrity
 
-```sql
-SELECT
-    search_term,
-    COUNT(*) AS count
-FROM api_querylog
-GROUP BY search_term
-ORDER BY count DESC, search_term
-LIMIT 5;
-```
-
-## HTTP Status Codes
-
-| Status | Meaning |
-|---|---|
-| 200 | Successful request |
-| 201 | Company created |
-| 400 | Invalid input or duplicate username |
-| 401 | Invalid credentials, missing or expired JWT |
-| 403 | Insufficient permissions |
-| 405 | Unsupported HTTP method for an authorized request |
-
-## Development Checks
-
-```bash
-python manage.py check
-python manage.py makemigrations --check
-python -m pip check
-```
-
-## Stop PostgreSQL
-
-```bash
-docker compose down
-```
-
-The named Docker volume preserves database records between restarts.
+- JWT authentication for protected endpoints
+- Custom role-based permissions
+- Randomly generated API keys
+- Django password hashing
+- Environment-based secret management
+- Atomic database transactions for query logging
+- Serializer-based input validation
 
 ## Author
 
 **Rahul Kumar**
 
-Integrated B.Tech in Computer Science and Engineering and
-M.Tech in Artificial Intelligence
-
-Rajiv Gandhi Institute of Petroleum Technology (RGIPT)
-
 - [GitHub](https://github.com/prarahul)
 - [LinkedIn](https://www.linkedin.com/in/rahul-kumar-445b2b227/)
-- [Portfolio](https://rahulpra.netlify.app/)
