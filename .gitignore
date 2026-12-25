@@ -39,3 +39,7 @@ postman/
 # Local secrets
 .env.*
 !.env.example
+
+# Temporary screenshot files
+docs/TeamBoard-Screenshots.zip
+docs/screenshots/section.txt
